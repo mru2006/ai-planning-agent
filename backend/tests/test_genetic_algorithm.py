@@ -5,6 +5,7 @@ from app.algorithms.genetic_algorithm import GeneticAlgorithmSolver
 
 
 def test_genetic_algorithm_returns_solution():
+
     problem = create_test_problem()
     checker = ConstraintChecker(problem)
 
@@ -22,6 +23,7 @@ def test_genetic_algorithm_returns_solution():
 
 
 def test_genetic_algorithm_tracks_statistics():
+
     problem = create_test_problem()
     checker = ConstraintChecker(problem)
 
@@ -39,6 +41,7 @@ def test_genetic_algorithm_tracks_statistics():
 
 
 def test_perfect_chromosome_has_zero_fitness():
+
     problem = create_test_problem()
     checker = ConstraintChecker(problem)
 
@@ -71,3 +74,39 @@ def test_perfect_chromosome_has_zero_fitness():
     fitness = solver._fitness(chromosome)
 
     assert fitness == 0
+
+
+def test_conflict_is_counted_once():
+
+    problem = create_test_problem()
+    checker = ConstraintChecker(problem)
+
+    solver = GeneticAlgorithmSolver(
+        problem,
+        checker,
+    )
+
+    chromosome = [
+        {
+            "subject_id": "S1",
+            "teacher_id": "T1",
+            "room_id": "R1",
+            "time_slot_id": "TS1",
+        },
+        {
+            "subject_id": "S2",
+            "teacher_id": "T2",
+            "room_id": "R2",
+            "time_slot_id": "TS2",
+        },
+        {
+            "subject_id": "S3",
+            "teacher_id": "T1",
+            "room_id": "R1",
+            "time_slot_id": "TS1",
+        },
+    ]
+
+    fitness = solver._fitness(chromosome)
+
+    assert fitness == -2

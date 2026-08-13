@@ -16,7 +16,6 @@ class GeneticAlgorithmSolver:
         generations: int = 100,
         mutation_rate: float = 0.1,
     ):
-
         self.problem = problem
         self.checker = constraint_checker
 
@@ -42,7 +41,6 @@ class GeneticAlgorithmSolver:
 
             self.generations_completed = generation + 1
 
-            # Calculate fitness
             scored_population = []
 
             for chromosome in population:
@@ -56,21 +54,22 @@ class GeneticAlgorithmSolver:
                 if fitness > best_fitness:
 
                     best_fitness = fitness
-                    best_solution = chromosome.copy()
+
+                    best_solution = [
+                        gene.copy()
+                        for gene in chromosome
+                    ]
 
             self.best_fitness = best_fitness
 
             # Perfect solution
             if best_fitness == 0:
-
                 return best_solution
 
-            # Selection
             parents = self._selection(
                 scored_population
             )
 
-            # Create next generation
             new_population = []
 
             while len(new_population) < self.population_size:
@@ -131,12 +130,23 @@ class GeneticAlgorithmSolver:
     # ==========================================
 
     def _fitness(self, chromosome):
+        """
+        Fitness is the negative number of violations.
+
+        0   = perfect solution
+        -1  = one violation
+        -2  = two violations
+
+        Each pair of assignments is checked only once.
+        """
 
         violations = 0
 
-        # Check each assignment against
-        # the rest of the chromosome
-        for i, assignment in enumerate(chromosome):
+        # --------------------------------------
+        # Individual constraints
+        # --------------------------------------
+
+        for assignment in chromosome:
 
             subject = next(
                 (
@@ -156,58 +166,60 @@ class GeneticAlgorithmSolver:
                 None
             )
 
-            # ----------------------------------
             # Room capacity
-            # ----------------------------------
-
-            if subject and room:
+            if subject is not None and room is not None:
 
                 if room.capacity < subject.student_count:
-
                     violations += 1
 
-            # ----------------------------------
             # Teacher consistency
-            # ----------------------------------
+            if subject is not None:
 
-            if subject:
-
-                if (
-                    assignment["teacher_id"]
-                    != subject.teacher_id
-                ):
-
+                if assignment["teacher_id"] != subject.teacher_id:
                     violations += 1
 
-            # ----------------------------------
-            # Compare with other assignments
-            # ----------------------------------
+        # --------------------------------------
+        # Pairwise conflicts
+        # --------------------------------------
+        #
+        # IMPORTANT:
+        # Only compare j > i.
+        #
+        # Therefore:
+        #
+        # S1 vs S3 -> counted
+        #
+        # S3 vs S1 -> NOT counted again
+        #
+        # --------------------------------------
 
-            for j, other in enumerate(chromosome):
+        for i in range(len(chromosome)):
 
-                if i == j:
+            current = chromosome[i]
+
+            for j in range(i + 1, len(chromosome)):
+
+                other = chromosome[j]
+
+                # Different time = no conflict
+                if (
+                    current["time_slot_id"]
+                    != other["time_slot_id"]
+                ):
                     continue
 
                 # Teacher conflict
                 if (
-                    assignment["teacher_id"]
+                    current["teacher_id"]
                     == other["teacher_id"]
-                    and
-                    assignment["time_slot_id"]
-                    == other["time_slot_id"]
                 ):
-
                     violations += 1
 
                 # Room conflict
                 if (
-                    assignment["room_id"]
+                    current["room_id"]
                     == other["room_id"]
-                    and
-                    assignment["time_slot_id"]
-                    == other["time_slot_id"]
                 ):
-
                     violations += 1
 
         return -violations
@@ -218,13 +230,11 @@ class GeneticAlgorithmSolver:
 
     def _selection(self, scored_population):
 
-        # Sort by fitness
         scored_population.sort(
-            key=lambda x: x[0],
+            key=lambda item: item[0],
             reverse=True
         )
 
-        # Keep the best 50%
         survivors = scored_population[
             :max(
                 2,
@@ -249,7 +259,10 @@ class GeneticAlgorithmSolver:
 
         if len(parent1) <= 1:
 
-            return parent1.copy()
+            return [
+                gene.copy()
+                for gene in parent1
+            ]
 
         crossover_point = random.randint(
             1,
@@ -257,9 +270,15 @@ class GeneticAlgorithmSolver:
         )
 
         child = (
-            parent1[:crossover_point]
+            [
+                gene.copy()
+                for gene in parent1[:crossover_point]
+            ]
             +
-            parent2[crossover_point:]
+            [
+                gene.copy()
+                for gene in parent2[crossover_point:]
+            ]
         )
 
         return child
@@ -287,10 +306,7 @@ class GeneticAlgorithmSolver:
                 )
 
                 new_gene["room_id"] = room.id
-
-                new_gene["time_slot_id"] = (
-                    time_slot.id
-                )
+                new_gene["time_slot_id"] = time_slot.id
 
             mutated.append(new_gene)
 
